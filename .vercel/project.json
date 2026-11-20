@@ -1,0 +1,16 @@
+{
+  "projectId": "prj_W8eGZzUHfRmffpUt2Fu5gI7EWS83",
+  "orgId": "team_NvvXT2sV7hGZsyiSTNBHNuDY",
+  "projectName": "valanti",
+  "settings": {
+    "createdAt": 1790191040245,
+    "framework": "vite",
+    "devCommand": null,
+    "installCommand": null,
+    "buildCommand": null,
+    "outputDirectory": null,
+    "rootDirectory": null,
+    "directoryListing": false,
+    "nodeVersion": "24.x"
+  }
+}
