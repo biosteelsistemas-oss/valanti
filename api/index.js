@@ -1,20 +1,9 @@
 import { createClient } from "@libsql/client";
-import nodemailer from "nodemailer";
 import PDFDocument from "pdfkit";
-import { generarPDFResultados } from "../reportes/generarPDFResultados.js";
-import { generarPDFDisc } from "../reportes/generarPDFDisc.js";
 
 const db = createClient({
     url: process.env.TURSO_DATABASE_URL,
     authToken: process.env.TURSO_AUTH_TOKEN
-});
-
-const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-        user: process.env.GMAIL_USER,
-        pass: process.env.GMAIL_APP_PASSWORD
-    }
 });
 
 async function generarPDF() {
@@ -356,10 +345,7 @@ export default async function handler(req, res) {
             const participanteResult = await db.execute({ sql: `INSERT INTO participantes (nombre, edad, sexo, ciudad, ocupacion, empresa, estudios) VALUES (?, ?, ?, ?, ?, ?, ?)`, args: [String(datos.nombre).trim(), datos.edad ? Number(datos.edad) : null, datos.sexo || null, datos.ciudad || null, datos.ocupacion || null, datos.empresa || null, datos.estudios || null] });
             const participanteId = Number(participanteResult.lastInsertRowid);
             await db.batch(Array.from({ length: 28 }, (_, grupo) => ({ sql: `INSERT INTO disc_respuestas (participante_id, grupo, mas, menos, mas_indice, menos_indice) VALUES (?, ?, ?, ?, ?, ?)`, args: [participanteId, grupo + 1, grupos[grupo].mas, grupos[grupo].menos, Number(grupos[grupo].mas_indice ?? 0), Number(grupos[grupo].menos_indice ?? 0)] })));
-            const pdfBuffer = await generarPDFDisc(db);
-            const info = await transporter.sendMail({ from: `"VALANTI" <${process.env.GMAIL_USER}>`, to: "psicomovid@gmail.com", subject: `Nuevo formulario DISC - Registro #${participanteId}`, text: `Se ha recibido una nueva prueba DISC de ${datos.nombre}.`, attachments: [{ filename: "disc_resultados.pdf", content: pdfBuffer, contentType: "application/pdf" }] });
-            console.log("PDF DISC enviado correctamente:", info.messageId);
-            return res.status(201).json({ ok: true, participante_id: participanteId, prueba: "DISC", correo_enviado: true, mensaje: "Prueba DISC guardada correctamente." });
+            return res.status(201).json({ ok: true, participante_id: participanteId, prueba: "DISC", mensaje: "Prueba DISC guardada correctamente." });
         }
 
         if (!respuestas || typeof respuestas !== "object") {
@@ -448,57 +434,9 @@ export default async function handler(req, res) {
             `Registro #${participanteId} guardado correctamente en Turso.`
         );
 
-        const pdfBuffer = await generarPDFResultados(db);
-
-        console.log(
-            `PDF generado para el registro #${participanteId}.`
-        );
-
-        let correoEnviado = false;
-
-        try {
-            const info = await transporter.sendMail({
-                from: `"VALANTI" <${process.env.GMAIL_USER}>`,
-                to: "psicomovid@gmail.com",
-                subject: `Nuevo formulario VALANTI - Registro #${participanteId}`,
-                text: [
-                    "Se ha recibido un nuevo cuestionario VALANTI.",
-                    "",
-                    `Registro: #${participanteId}`,
-                    `Participante: ${datos.nombre}`,
-                    "",
-                    "Se adjunta el PDF actualizado con los participantes y sus respuestas."
-                ].join("\n"),
-                attachments: [
-                    {
-                        filename: "valanti_registros.pdf",
-                        content: pdfBuffer,
-                        contentType: "application/pdf"
-                    }
-                ]
-            });
-
-            correoEnviado = true;
-
-            console.log(
-                "PDF enviado correctamente por correo."
-            );
-
-            console.log(
-                "ID del correo:",
-                info.messageId
-            );
-        } catch (errorCorreo) {
-            console.error(
-                "El registro fue guardado, pero falló el envío del correo:",
-                errorCorreo
-            );
-        }
-
         return res.status(201).json({
             ok: true,
             participante_id: participanteId,
-            correo_enviado: correoEnviado,
             mensaje: "Cuestionario guardado correctamente."
         });
 
